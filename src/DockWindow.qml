@@ -513,7 +513,7 @@ PanelWindow {
     return Math.max(window.gap, Math.min(window.height - popup.height - window.gap, center - popup.height / 2))
   }
 
-  visible: !!window.monitor && !remapGuard.remapping && !displayRemapTimer.running
+  visible: !!window.monitor && !displayRemapTimer.running
   color: "transparent"
   surfaceFormat.opaque: false
   WlrLayershell.namespace: "omarchy-dock"
@@ -582,11 +582,6 @@ PanelWindow {
         else hideTimer.restart()
       }
     }
-  }
-
-  ScreenMoveRemap {
-    id: remapGuard
-    window: window
   }
 
   function remapAfterDisplayChange() {
