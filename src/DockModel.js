@@ -200,7 +200,7 @@ function orderItems(items, order) {
 // Keep the three kinds of dock entry together. OrderItems still determines
 // the order within each group, including drag reordering of pinned entries.
 function itemGroup(item) {
-  return item.type === "folder" ? 2 : item.pinned ? 0 : 1
+  return item.type === "minimized" ? 3 : item.type === "folder" ? 2 : item.pinned ? 0 : 1
 }
 
 function groupItems(items) {

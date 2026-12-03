@@ -50,7 +50,11 @@ PanelWindow {
           windows.push(appWindow)
       })
     })
-    return DockModel.groupItems(DockModel.orderItems(DockModel.buildItems(pinned, windows).concat(dock.folders), dock.order))
+    var regular = DockModel.groupItems(DockModel.orderItems(DockModel.buildItems(pinned, windows).concat(dock.folders), dock.order))
+    var minimized = dock.appWindows.filter(function(w) { return w.minimized && WorkspaceModel.address(w.address) }).map(function(w) {
+      return { type: "minimized", key: "minimized:" + WorkspaceModel.address(w.address), fixed: true, windows: [w], appKey: w.key, window: w }
+    })
+    return regular.concat(minimized)
   }
   readonly property var dividerIndexes: DockModel.dividersBefore(workspaceItems)
   readonly property real dividerMargin: 5 * layoutScale
@@ -93,6 +97,30 @@ PanelWindow {
   }
 
   ListModel { id: workspaceItemModel }
+  ListModel { id: previewModel }
+  property int previewRevision: 0
+  function syncPreviews() {
+    var keys = dock ? dock.appWindows.filter(function(w) { return !!WorkspaceModel.address(w.address) }).map(function(w) { return WorkspaceModel.address(w.address) }) : []
+    for (var i = 0; i < keys.length; i++) {
+      if (i < previewModel.count && previewModel.get(i).address === keys[i]) continue
+      var found = -1
+      for (var j = i + 1; j < previewModel.count; j++) if (previewModel.get(j).address === keys[i]) { found = j; break }
+      if (found >= 0) previewModel.move(found, i, 1)
+      else previewModel.insert(i, { address: keys[i] })
+    }
+    if (previewModel.count > keys.length) previewModel.remove(keys.length, previewModel.count - keys.length)
+    previewRevision++
+  }
+  function previewFor(address) {
+    var revision = previewRevision
+    for (var i = 0; i < previewRepeater.count; i++) {
+      var item = previewRepeater.itemAt(i)
+      if (item && item.address === WorkspaceModel.address(address)) return item
+    }
+    return null
+  }
+  Connections { target: window.dock; function onAppWindowsChanged() { window.syncPreviews() } }
+  onDockChanged: syncPreviews()
   onWorkspaceItemsChanged: syncWorkspaceItems()
   function syncWorkspaceItems() {
     var keys = window.shownKeys()
@@ -308,7 +336,7 @@ PanelWindow {
     for (var i = 0; i < window.workspaceItems.length; i++) {
       var start = window.slotStart(i)
       if (along >= start && along < start + window.slotSize)
-        return window.workspaceItems[i].builtin === "trash" ? null : window.workspaceItems[i]
+        return window.workspaceItems[i].builtin === "trash" || window.workspaceItems[i].type === "minimized" ? null : window.workspaceItems[i]
     }
     return null
   }
@@ -337,6 +365,7 @@ PanelWindow {
   Component.onCompleted: {
     if (dock) dock.readMode(workspaceId)
     syncWorkspaceItems()
+    syncPreviews()
   }
 
   function openMenu(item, slot) {
@@ -640,6 +669,50 @@ PanelWindow {
     // visibility, so the icons keep their textures and are drawn on the first
     // frame back instead of being uploaded again.
     opacity: window.shown ? 1 : 0
+
+    Repeater {
+      id: previewRepeater
+      model: previewModel
+      onItemAdded: window.previewRevision++
+      onItemRemoved: window.previewRevision++
+      delegate: Item {
+        id: preview
+        required property string address
+        readonly property var appWindow: window.dock ? window.dock.appWindows.find(function(w) { return WorkspaceModel.address(w.address) === preview.address }) : null
+        readonly property bool hasContent: !!captureLoader.item && captureLoader.item.hasContent
+        x: -10000
+        width: 320; height: 200
+
+        Loader {
+          id: captureLoader
+          anchors.fill: parent
+          active: false
+          sourceComponent: ScreencopyView {
+            id: capture
+            property var fixedSource: null
+            Component.onCompleted: fixedSource = preview.appWindow ? preview.appWindow.toplevel : null
+            captureSource: fixedSource
+            paintCursor: false
+            constraintSize: Qt.size(320, 200)
+            property bool finished: false
+            live: !finished
+            onHasContentChanged: if (hasContent) finished = true
+          }
+        }
+        // Recreate a failed recording: Hyprland can reject capture while a
+        // workspace is hidden, and the old recording cannot always resume.
+        Timer {
+          interval: 3000; repeat: true; triggeredOnStart: true
+          running: !!preview.appWindow && !preview.appWindow.minimized && !preview.hasContent
+            && preview.appWindow.workspaceId === window.workspaceId
+          onTriggered: {
+            captureLoader.active = false
+            captureStart.restart()
+          }
+        }
+        Timer { id: captureStart; interval: 400; onTriggered: captureLoader.active = true }
+      }
+    }
 
     // One theme-matched surface for the whole dock, growing with its icons.
     // The bar's glass mode uses the same color with alpha capped at 0.35;
@@ -994,6 +1067,7 @@ PanelWindow {
     readonly property string label: {
       if (!modelData) return ""
       if (modelData.type === "folder") return modelData.name
+      if (modelData.type === "minimized") return modelData.window.title || modelData.appKey || ""
       var entry = window.dock ? window.dock.entryFor(modelData) : null
       return String((entry && entry.name) || modelData.key)
     }
@@ -1091,6 +1165,10 @@ PanelWindow {
         appSlot.dragged = false
         return
       }
+      if (appSlot.modelData && appSlot.modelData.type === "minimized") {
+        if (event.button === Qt.LeftButton) window.dock.focusManagedWindow(appSlot.modelData.window, window.workspaceId)
+        return
+      }
       if (event.button === Qt.RightButton) {
         window.openMenu(appSlot.modelData, appSlot)
         return
@@ -1125,12 +1203,14 @@ PanelWindow {
     // Pressing confirms the click; a launch moves only the artwork, not the
     // slot or its hit target, away from the screen edge and back once.
     Image {
-      x: window.iconInset
-      y: window.iconInset
+      x: window.iconInset + (minimizedCapture.ready ? window.iconSize * 0.29 : 0)
+      y: window.iconInset + (minimizedCapture.ready ? window.iconSize * 0.29 : 0)
       width: window.iconSize
       height: window.iconSize
       sourceSize: Qt.size(Math.max(1, window.iconSize * 2), Math.max(1, window.iconSize * 2))
-      source: window.dock && appSlot.modelData ? window.dock.iconFor(appSlot.modelData) : ""
+      source: window.dock && appSlot.modelData ? (appSlot.modelData.type === "minimized" ? window.dock.managedWindowIcon(appSlot.modelData.window) : window.dock.iconFor(appSlot.modelData)) : ""
+      z: 2
+      scale: minimizedCapture.ready ? 0.42 : (appSlot.lifted || appSlot.hovered || appSlot.fileTarget ? 1.15 : 1) * (appSlot.clickPressed ? 0.93 : 1)
       fillMode: Image.PreserveAspectFit
       asynchronous: true
       smooth: true
@@ -1140,7 +1220,6 @@ PanelWindow {
         y: window.vertical ? appSlot.displayedShift
           : (window.position === "top" ? appSlot.hopOffset : -appSlot.hopOffset)
       }
-      scale: (appSlot.lifted || appSlot.hovered || appSlot.fileTarget ? 1.15 : 1) * (appSlot.clickPressed ? 0.93 : 1)
       transformOrigin: window.popOrigin
 
       Behavior on scale {
@@ -1151,10 +1230,38 @@ PanelWindow {
       }
     }
 
+    ShaderEffectSource {
+      id: minimizedCapture
+      readonly property var preview: appSlot.modelData && appSlot.modelData.type === "minimized" ? window.previewFor(appSlot.modelData.window.address) : null
+      readonly property bool ready: (!!preview && preview.hasContent) || (!!fallbackCapture.item && fallbackCapture.item.hasContent)
+      anchors.fill: parent
+      anchors.margins: window.iconInset
+      sourceItem: preview && preview.hasContent ? preview : null
+      visible: !!sourceItem
+      live: true
+    }
+
+    Loader {
+      id: fallbackCapture
+      anchors.fill: parent
+      anchors.margins: window.iconInset
+      active: !!appSlot.modelData && appSlot.modelData.type === "minimized" && !(minimizedCapture.preview && minimizedCapture.preview.hasContent)
+      sourceComponent: ScreencopyView {
+        id: fallbackView
+        captureSource: appSlot.modelData ? appSlot.modelData.window.toplevel : null
+        paintCursor: false
+        constraintSize: Qt.size(320, 200)
+        property bool finished: false
+        live: !finished
+        onHasContentChanged: if (hasContent) finished = true
+        Timer { interval: 1500; running: !fallbackView.finished; onTriggered: fallbackView.finished = true }
+      }
+    }
+
     // Running state is independent of workspace and stays below the artwork.
     // Follow reordering, but not the icon's hover scale or launch hop.
     Rectangle {
-      visible: !!appSlot.modelData && appSlot.modelData.type !== "folder" && appSlot.windowCount > 0
+      visible: !!appSlot.modelData && appSlot.modelData.type !== "folder" && appSlot.modelData.type !== "minimized" && appSlot.windowCount > 0
       x: (appSlot.width - width) / 2
       y: window.runningIndicatorY
       width: window.iconSize * 0.4

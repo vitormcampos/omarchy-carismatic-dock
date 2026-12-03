@@ -8,6 +8,12 @@ auto-hide preference. The option is off by default.
 
 ## Running apps
 
+Minimized windows appear at the end of the dock, separated from the other
+items. Each has a captured preview with its app icon; click it to restore the
+window. If a preview is unavailable, the app icon is shown instead. Previews
+are captured before minimization when possible, stay in memory while the
+window is minimized, and are not saved to disk.
+
 The same apps appear on every monitor. A short line under an app means it has
 an open window, regardless of workspace. Workspace numbers are shown only
 in the window picker, not on app icons.
