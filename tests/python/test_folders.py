@@ -64,44 +64,6 @@ def test_listing_io_errors(monkeypatch):
     assert folders.list_folder("/unreadable") is None
 
 
-@pytest.mark.parametrize("attributes,expected", [
-    ("metadata::custom-icon-name: custom\nstandard::icon: other", "custom"),
-    ("standard::icon: folder-development, folder", "folder-development"),
-    ("standard::icon: folder", ""),
-    ("standard::icon: folder-symbolic", ""),
-    ("standard::icon: inode-directory", ""),
-    ("standard::icon: inode-directory-symbolic", ""),
-    ("", ""),
-    ("metadata::custom-icon: https://example.com/icon\nstandard::icon: fallback", "fallback"),
-])
-def test_icon_precedence_and_fallback(monkeypatch, attributes, expected):
-    calls = []
-    def run(args, **kwargs):
-        calls.append((args, kwargs))
-        return SimpleNamespace(returncode=0, stdout=attributes)
-    monkeypatch.setattr(folders.subprocess, "run", run)
-    assert folders.folder_icon("/folder with spaces") == expected
-    assert calls[0][0][-1] == "/folder with spaces"
-    assert calls[0][1] == {"capture_output": True, "text": True}
-
-
-@pytest.mark.parametrize("as_url", [True, False])
-def test_existing_custom_icon_has_priority(tmp_path, monkeypatch, as_url):
-    path = tmp_path / "icon with spaces.svg"
-    path.touch()
-    custom = path.as_uri() if as_url else str(path)
-    monkeypatch.setattr(folders.subprocess, "run", lambda *a, **kw: SimpleNamespace(
-        returncode=0, stdout=f"metadata::custom-icon: {custom}\nmetadata::custom-icon-name: fallback"))
-    assert folders.folder_icon(str(tmp_path)) == custom
-    path.unlink()
-    assert folders.folder_icon(str(tmp_path)) == "fallback"
-
-
-def test_icon_gio_failure(monkeypatch):
-    monkeypatch.setattr(folders.subprocess, "run", lambda *a, **kw: SimpleNamespace(returncode=1))
-    assert folders.folder_icon("/missing") == ""
-
-
 @pytest.fixture
 def move_paths(tmp_path):
     source = tmp_path / "file ' ação.txt"
@@ -156,16 +118,15 @@ def test_move_missing_destination_and_io_failure(move_paths, monkeypatch):
     assert not target.exists()
 
 
-@pytest.mark.parametrize("operation", ["icon", "add-url", "list", "move"])
+@pytest.mark.parametrize("operation", ["add-url", "list", "move"])
 def test_cli_dispatch(operation, monkeypatch, capsys):
-    monkeypatch.setattr(folders, "folder_icon", lambda path: "custom")
     monkeypatch.setattr(folders, "folder_from_url", lambda path: {"path": "/folder", "name": "folder"})
     monkeypatch.setattr(folders, "list_folder", lambda path: None)
     monkeypatch.setattr(folders, "move_file", lambda source, folder: 4)
     args = [operation, "/source"] + (["/destination"] if operation == "move" else [])
     assert folders.main(args) == (4 if operation == "move" else 0)
     output = capsys.readouterr().out
-    assert output == {"icon": "custom\n", "add-url": '{"path": "/folder", "name": "folder"}\n',
+    assert output == {"add-url": '{"path": "/folder", "name": "folder"}\n',
                       "list": "null\n", "move": ""}[operation]
 
 

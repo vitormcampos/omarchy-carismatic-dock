@@ -17,10 +17,6 @@ case "${1:-}" in
     esac
     commit "$NORMALIZE | .dock.alwaysVisible = \$enabled" --argjson enabled "$enabled"
     ;;
-  icon)
-    (( $# == 2 )) || fail "icon expects one folder path"
-    python3 "$helper" icon "$2"
-    ;;
   add-url)
     (( $# == 2 )) || fail "add-url expects one local file URL"
     folder=$(python3 "$helper" add-url "$2") || { notify-send 'Carismatic Dock' 'Only local folders can be added'; fail "not a local folder"; }
@@ -63,5 +59,5 @@ case "${1:-}" in
       fail "move failed"
     fi
     ;;
-  *) fail "usage: folders.sh always-visible <on|off> | icon <folder-path> | add-url <file-url> | order <order-json> <pinned-json> | remove <absolute-path> | list <absolute-path> | move <source-path> <folder-path>" ;;
+  *) fail "usage: folders.sh always-visible <on|off> | add-url <file-url> | order <order-json> <pinned-json> | remove <absolute-path> | list <absolute-path> | move <source-path> <folder-path>" ;;
 esac

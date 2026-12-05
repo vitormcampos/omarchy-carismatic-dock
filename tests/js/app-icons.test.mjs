@@ -12,6 +12,9 @@ function library(themedIcons = {}) {
   const context = vm.createContext({
     iconIndex: Object.create(null),
     pendingIconIndex: Object.create(null),
+    home: '/home/user',
+    userIconsPath: '/home/user/.local/share/icons/',
+    themeRevision: 0,
     Quickshell: {
       iconPath: name => themedIcons[name] || '',
       execDetached: args => launches.push(Array.from(args)),
@@ -56,13 +59,23 @@ test('new icons resolve after an index swap even when the Qt cache stays empty',
   assert.equal(lib.iconSource('herdr-app'), 'file:///usr/share/icons/hicolor/scalable/apps/herdr-app.svg');
 });
 
-test('theme icons and explicit URLs retain their original resolution', () => {
+test('indexed icons win over the themed lookup, and explicit URLs pass through', () => {
   const lib = library({ app: 'image://theme/app' });
   lib.iconIndex.app = '/fallback/app.svg';
-  assert.equal(lib.iconSource('app'), 'image://theme/app');
+  assert.equal(lib.iconSource('app'), 'file:///fallback/app.svg');
   for (const value of ['file:///icons/app.svg', 'image://icon/app'])
     assert.equal(lib.iconSource(value), value);
   assert.equal(lib.iconSource('/icons/app.svg'), 'file:///icons/app.svg');
+});
+
+test('icons under the user icon dir are cache-busted by the theme revision', () => {
+  const lib = library();
+  lib.indexIconLine('/home/user/.local/share/icons/hicolor/scalable/apps/app.svg');
+  lib.iconIndex = lib.pendingIconIndex;
+  assert.equal(lib.iconSource('app'), 'file:///home/user/.local/share/icons/hicolor/scalable/apps/app.svg?theme=0');
+
+  lib.themeRevision = 3;
+  assert.equal(lib.iconSource('app'), 'file:///home/user/.local/share/icons/hicolor/scalable/apps/app.svg?theme=3');
 });
 
 test('index keeps the first candidate and supports prototype-shaped icon names', () => {

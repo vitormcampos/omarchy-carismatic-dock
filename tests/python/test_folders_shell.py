@@ -31,7 +31,6 @@ commit() {
 ''')
     for name, script in {
         "notify-send": 'printf "%s\\n" "$@" >> "$HOME/notifications"',
-        "gio": 'printf "%s\\n" "standard::icon: folder-development, folder"',
         "omarchy-shell": 'echo "unexpected reload" >&2; exit 99',
     }.items():
         path = bin_dir / name
@@ -63,9 +62,8 @@ def test_add_order_remove_preserve_configuration(shell, tmp_path):
     assert not (home / "notifications").exists()
 
 
-def test_icon_and_list_dispatch(shell, tmp_path):
+def test_list_dispatch(shell, tmp_path):
     run, _, _ = shell
-    assert run("icon", tmp_path).stdout == "folder-development\n"
     path = tmp_path / "stack"
     path.mkdir()
     (path / "file.txt").touch()

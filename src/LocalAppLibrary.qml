@@ -16,6 +16,17 @@ Item {
   property var iconIndex: Object.create(null)
   property var pendingIconIndex: Object.create(null)
 
+  // Omarchy's own app icons are linked into the user's icon dir and redrawn
+  // in place after each theme or icon-set switch, which then writes
+  // icons.revision. The revision rides on their URLs so the dock reloads them
+  // instead of showing the cached previous theme, and a rescan picks up links
+  // created or removed for the first time (e.g. the "Original" set).
+  readonly property string home: Quickshell.env("HOME")
+  readonly property string userIconsPath: (Quickshell.env("XDG_DATA_HOME") || home + "/.local/share") + "/icons/"
+  property int themeRevision: 0
+  property string lastLinksRevision: ""
+  property bool iconsRevisionInitialized: false
+
   function entryName(entry) {
     return AppSearch.entryName(entry)
   }
@@ -25,14 +36,28 @@ Item {
   }
 
   function iconSource(icon) {
-    var value = String(icon || "")
-    if (value.indexOf("file://") === 0 || value.indexOf("image://") === 0) return value
-    if (value.charAt(0) === "/") return Util.fileUrl(value)
-    var themed = Quickshell.iconPath(value || "application-x-executable", true)
-    var found = root.iconIndex[value]
-    if (themed) return themed
-    if (found) return Util.fileUrl(found)
-    return Quickshell.iconPath("application-x-executable", true)
+    var revision = root.themeRevision
+    function indexedUrl(name) {
+      var path = root.iconIndex && Object.prototype.hasOwnProperty.call(root.iconIndex, name) ? root.iconIndex[name] : ""
+      return path ? Util.fileUrl(path) + (path.indexOf(root.userIconsPath) === 0 ? "?theme=" + revision : "") : ""
+    }
+    function lookup(name) {
+      var value = String(name || "")
+      if (value.length === 0) return ""
+      if (value.indexOf("file://") === 0 || value.indexOf("image://") === 0) return value
+      if (value.charAt(0) === "/") return Util.fileUrl(value)
+      // Prefer the context-limited app/device index: the unconstrained themed
+      // lookup can resolve a name such as "zoom" to an action icon instead.
+      var found = indexedUrl(value)
+      if (found) return found
+      return Quickshell.iconPath(value, true)
+    }
+    var candidates = Array.isArray(icon) ? icon : [icon]
+    for (var i = 0; i < candidates.length; i++) {
+      var resolved = lookup(candidates[i])
+      if (resolved.length > 0) return resolved
+    }
+    return indexedUrl("application-x-executable") || Quickshell.iconPath("application-x-executable", true)
   }
 
   function refreshIcons() {
@@ -175,4 +200,32 @@ Item {
   }
 
   Component.onCompleted: root.refreshIcons()
+
+  // Watch Omarchy's icon-set revision so an Appearance > Icons pick or a
+  // theme change redraws the dock without restarting the shell.
+  FileView {
+    path: root.home + "/.local/state/omarchy/current/icons.revision"
+    watchChanges: true
+    preload: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoadFailed: root.iconsRevisionInitialized = true
+    onLoaded: {
+      var parts = String(text() || "").trim().split(/\s+/)
+      var linksRev = parts.length >= 2 ? parts[1] : ""
+      if (!root.iconsRevisionInitialized) {
+        root.iconsRevisionInitialized = true
+        root.lastLinksRevision = linksRev
+        return
+      }
+      root.themeRevision++
+      // A redraw replaces existing icon files in place; only rescan when the
+      // link-change revision advances (e.g. "Original" removes the links) or
+      // the index has not been populated yet.
+      if (linksRev === "" || linksRev !== root.lastLinksRevision || Object.keys(root.iconIndex).length === 0) {
+        root.lastLinksRevision = linksRev
+        root.refreshIcons()
+      }
+    }
+  }
 }

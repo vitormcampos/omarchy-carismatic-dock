@@ -49,10 +49,9 @@ function folderItems(dockConfig) {
     if (path.charAt(0) !== "/" || seen[path]) continue
     seen[path] = true
     var name = typeof folder.name === "string" ? folder.name.trim() : ""
-    var icon = typeof folder.icon === "string" ? folder.icon.trim() : ""
     items.push({ type: "folder", key: "folder:" + path, path: path,
       name: name || (path === "/" ? "/" : path.slice(path.lastIndexOf("/") + 1)),
-      icon: icon, pinned: true, windows: [] })
+      pinned: true, windows: [] })
   }
   return items
 }
@@ -66,10 +65,10 @@ function folderShortcuts(folders, homePath) {
   })
   return [{
     type: "folder", key: "folder:home", path: home, name: "Home",
-    icon: "user-home", fixed: true, builtin: "home", pinned: true, windows: []
+    fixed: true, builtin: "home", pinned: true, windows: []
   }].concat(shortcuts, [{
     type: "folder", key: "folder:trash", path: "trash:///", name: "Trash",
-    icon: "user-trash", fixed: true, builtin: "trash", pinned: true, windows: []
+    fixed: true, builtin: "trash", pinned: true, windows: []
   }])
 }
 

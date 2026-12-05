@@ -218,7 +218,7 @@ PanelWindow {
   readonly property int baseSlotSize: Math.max(baseIconSize + baseIconInset * 2, 56)
   readonly property int baseDividerSpace: 10 + Math.max(1, Style.normalBorderWidth)
   readonly property bool reserveDropSlot: insertIndex >= 0
-    || (folderDrop.active && folderDrop.hasLocalUrl && folderDrop.directory)
+    || (dock && dock.folderShortcutsEnabled && folderDrop.active && folderDrop.hasLocalUrl && folderDrop.directory)
   readonly property bool showWorkspaceButton: !!dock && dock.showWorkspaceButton === true
   readonly property int layoutSlotCount: appRepeater.count + 1 + (reserveDropSlot ? 1 : 0) + (showWorkspaceButton ? 1 : 0)
   readonly property real naturalLength: layoutSlotCount * baseSlotSize
@@ -787,7 +787,8 @@ PanelWindow {
       // own position (marked below). Growing by one slot keeps every icon
       // inside the dock's background instead of sliding past its ends.
       Item {
-        readonly property bool folderSlot: folderDrop.active && folderDrop.hasLocalUrl
+        readonly property bool folderSlot: window.dock && window.dock.folderShortcutsEnabled
+          && folderDrop.active && folderDrop.hasLocalUrl
           && folderDrop.directory
         readonly property bool reserved: window.reserveDropSlot
 
@@ -888,8 +889,8 @@ PanelWindow {
       // files open in the app, or move into the folder, under the pointer.
       // While the path is still unchecked the drag looks acceptable, so a
       // folder does not flash the error color on entry.
-      readonly property bool accepted: hasLocalUrl && (!checked || directory
-        || window.fileTargetItem !== null)
+      readonly property bool accepted: hasLocalUrl && (!checked
+        || (directory ? window.dock && window.dock.folderShortcutsEnabled : window.fileTargetItem !== null))
 
       function track(drag) {
         var url = localFolderUrl(drag)
@@ -935,6 +936,7 @@ PanelWindow {
         // An unresolved check falls back to the shortcut path, which validates
         // the folder again in the helper before writing anything.
         if (isFolder || !checkedHere) {
+          if (!window.dock.folderShortcutsEnabled) { drop.accepted = false; return }
           drop.accept(Qt.CopyAction)
           Util.execDetached(window.dock.folderCommand() + " add-url " + Util.shellQuote(url))
           return
@@ -942,7 +944,7 @@ PanelWindow {
         var item = window.slotItemAt(drop.x, drop.y)
         if (!item) {
           drop.accepted = false
-          Util.execDetached("notify-send 'Carismatic Dock' 'Drop the file on an app or folder icon'")
+          Util.execDetached("notify-send 'Carismatic Dock' 'Drop the file on an app icon'")
           return
         }
         drop.accept(Qt.CopyAction)

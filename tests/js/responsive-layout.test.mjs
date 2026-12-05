@@ -10,7 +10,7 @@ const source = fs.readFileSync(new URL('../../src/DockWindow.qml', import.meta.u
 
 // Evaluate production bindings, not a second implementation of the sizing math.
 function layout({ position = 'bottom', width = 1920, height = 1040, count = 10,
-  fontScale = 1, drop = '', dividers = [3, 6], dock = { autohide: false },
+  fontScale = 1, drop = '', dividers = [3, 6], dock = { autohide: false, folderShortcutsEnabled: true },
   workspaceId = 1, fullscreenMode = 0, smartObstructed = false } = {}) {
   const context = {
     position, width, height, vertical: model.isVertical(position), DockModel: model,
@@ -59,6 +59,11 @@ function layout({ position = 'bottom', width = 1920, height = 1040, count = 10,
   return context;
 }
 
+test('a folder drag reserves no space when shortcuts are disabled', () => {
+  const dock = { folderShortcutsEnabled: false };
+  assert.equal(layout({ dock, drop: 'folder' }).layoutSlotCount, layout({ dock }).layoutSlotCount);
+});
+
 test('running mark applies equally to windows on the current and other workspaces', () => {
   const binding = source.match(/Rectangle \{\s*visible: ([^\n]+)\n\s*x: \(appSlot.width - width\) \/ 2\n\s*y: window.runningIndicatorY/);
   assert.ok(binding, 'running mark visibility binding');
@@ -82,7 +87,7 @@ test('Mission Control sits after Apps and does not become an app drop target', (
   for (const position of ['top', 'bottom', 'left', 'right']) {
     const plain = layout({ position, count: 12, width: 800, height: 600, drop: 'folder' });
     const extra = layout({ position, count: 12, width: 800, height: 600, drop: 'folder',
-      dock: { showWorkspaceButton: true } });
+      dock: { showWorkspaceButton: true, folderShortcutsEnabled: true } });
     assert.equal(extra.layoutSlotCount, plain.layoutSlotCount + 1);
     assert.ok((extra.vertical ? extra.body.height : extra.body.width) <= extra.availableLength + 1e-8);
     const control = extra.dockPadding + extra.slotSize * 1.5;

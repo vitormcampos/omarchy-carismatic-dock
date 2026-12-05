@@ -54,22 +54,24 @@ The dock shows actions with an executable command.
 
 # Folder shortcuts
 
+Folder shortcuts are temporarily hidden, including Home and Trash. Saved
+folder pins and their order are retained. The instructions below apply when
+folder shortcuts are enabled again.
+
 Add entries to `dock.folders` in `~/.config/omarchy/shell.json`. For example:
 
 ```json
 "dock": {
   "folders": [
     { "path": "/home/your-user/Documents", "name": "Documents" },
-    { "path": "/home/your-user/Work projects", "name": "Projects", "icon": "folder-development" }
+    { "path": "/home/your-user/Work projects", "name": "Projects" }
   ]
 }
 ```
 
 Keep any existing `dock.pinned` and other dock settings. Each `path` must be
-absolute. `name` and `icon` are optional; the last path component is used as
-the default name. Without an explicit icon, the dock reads the folder icon
-from Nautilus/GIO and falls back to the theme's `folder` icon. Icons refresh on
-load and periodically while the dock is open. Duplicate paths are shown once.
+absolute. `name` is optional; the last path component is used as the default
+name. Duplicate paths are shown once.
 Left-click the icon to open the folder in the system's default file manager.
 Right-click to see its name and path, remove it from the dock, or open an item
 from its scrollable list of subfolders and files. The name/path row also opens
@@ -146,7 +148,7 @@ npm run test:python
 ```
 
 `requirements-dev.in` declares the test dependencies; `requirements-dev.txt`
-pins their resolved versions. The Python tests cover folder URLs, icon metadata,
+pins their resolved versions. The Python tests cover folder URLs,
 listing order and limits, move results, and shell dispatch/configuration using
 temporary directories and stubbed notifications. They do not access the real
 shell configuration. `npm test` continues to run the JavaScript suite.

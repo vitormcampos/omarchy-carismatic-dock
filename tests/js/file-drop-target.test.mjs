@@ -101,6 +101,15 @@ for (const position of ['top', 'bottom', 'left', 'right']) {
   }
 }
 
+test('dropping a directory does not pin it while folder shortcuts are disabled', () => {
+  const { context, calls } = fixture();
+  context.directory = true;
+  const drop = { hasUrls: true, urls: ['file:///tmp'], accepted: true };
+  context.dropHandler(drop);
+  assert.isFalse(drop.accepted);
+  assert.isEmpty(calls);
+});
+
 test('highlight and drop use current geometry and the same full-slot target', () => {
   for (const position of ['top', 'bottom', 'left', 'right']) {
     const f = fixture(position);

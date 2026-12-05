@@ -29,9 +29,7 @@ test('Home and Trash appear even without user folders', () => {
   const items = model.folderShortcuts([], '/home/user/');
   assert.deepEqual(items.map(item => item.key), ['folder:home', 'folder:trash']);
   assert.equal(items[0].path, '/home/user');
-  assert.equal(items[0].icon, 'user-home');
   assert.equal(items[1].path, 'trash:///');
-  assert.equal(items[1].icon, 'user-trash');
   assert.ok(items.every(item => item.fixed && item.type === 'folder' && item.windows.length === 0));
 });
 
