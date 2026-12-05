@@ -249,7 +249,10 @@ Item {
   function activateWindow(selected, workspaceId) {
     if (!selected) return
     var targetWorkspaceId = DockModel.effectiveWorkspaceId(selected)
-    if (targetWorkspaceId === workspaceId && selected.toplevel.activated && !selected.minimized)
+    // Omarchy only minimizes windows on a floating workspace: tiling lays its
+    // own windows out, so a click there just brings the window forward.
+    if (targetWorkspaceId === workspaceId && selected.toplevel.activated && !selected.minimized
+        && root.isFloating(workspaceId))
       root.minimize(selected, workspaceId)
     else root.bringForward(selected, targetWorkspaceId)
   }
