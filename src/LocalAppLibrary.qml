@@ -85,7 +85,16 @@ Item {
     var file = value.slice(value.lastIndexOf("/") + 1)
     var dot = file.lastIndexOf(".")
     var name = dot > 0 ? file.slice(0, dot) : file
-    if (name && !Object.prototype.hasOwnProperty.call(root.pendingIconIndex, name))
+    if (!name) return
+    var previous = root.pendingIconIndex[name]
+    if (!Object.prototype.hasOwnProperty.call(root.pendingIconIndex, name)) {
+      root.pendingIconIndex[name] = value
+      return
+    }
+    var size = value.match(/^(.*\/)(\d+)x(\d+)(\/(?:apps|devices)\/[^/]+)$/)
+    var oldSize = previous.match(/^(.*\/)(\d+)x(\d+)(\/(?:apps|devices)\/[^/]+)$/)
+    if (size && oldSize && size[1] === oldSize[1] && size[4] === oldSize[4]
+        && Number(size[2]) * Number(size[3]) > Number(oldSize[2]) * Number(oldSize[3]))
       root.pendingIconIndex[name] = value
   }
 

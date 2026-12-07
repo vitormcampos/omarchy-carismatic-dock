@@ -88,6 +88,18 @@ test('index keeps the first candidate and supports prototype-shaped icon names',
   assert.equal(lib.pendingIconIndex.__proto__, '/icons/apps/__proto__.svg');
 });
 
+test('index selects the largest raster size within the same theme and preserves precedence', () => {
+  const lib = library();
+  lib.indexIconLine('/user/icons/hicolor/16x16/apps/game.png');
+  lib.indexIconLine('/user/icons/hicolor/256x256/apps/game.png');
+  lib.indexIconLine('/user/icons/hicolor/32x32/apps/game.png');
+  lib.indexIconLine('/system/icons/hicolor/512x512/apps/game.png');
+  assert.equal(lib.pendingIconIndex.game, '/user/icons/hicolor/256x256/apps/game.png');
+  lib.indexIconLine('/user/icons/hicolor/scalable/apps/vector.svg');
+  lib.indexIconLine('/user/icons/hicolor/256x256/apps/vector.png');
+  assert.equal(lib.pendingIconIndex.vector, '/user/icons/hicolor/scalable/apps/vector.svg');
+});
+
 test('refresh requests schedule a scan', () => {
   const lib = library();
   lib.refreshIcons();
